@@ -35,6 +35,10 @@
 // long run with no token is a longer runway of undistributed value; and a protocol live on more
 // chains reaches more wallets. No protocol name is ever special-cased: the same function scores
 // every row, and the category medians are computed from this snapshot, never written in by hand.
+//
+// Each row also carries a one-sentence reason for its rank — the single factor that moved its
+// implied value most — and the dashboard shows each category's share of the board, so a reader
+// can see where the value sits without reading every row.
 
 /** The snapshot's protocol entry: exactly the ten fields the sealed input carries. */
 export interface SnapshotProtocol {
@@ -155,6 +159,7 @@ export interface RadarRow {
   maturity_multiplier: number;
   breadth_multiplier: number;
   watchlist: boolean;
+  why: string;
 }
 
 /** A live-token protocol: it already trades, so the board shows the market's own value, not a model's. */
@@ -166,6 +171,16 @@ export interface LiveRow {
   tvl_usd: number;
   mcap_usd: number | null;
   change_7d: number | null;
+}
+
+/** One category's share of the board: how many rows, how much implied value, and its top row. */
+export interface CategorySummary {
+  category: string;
+  rows: number;
+  total_implied_usd: number;
+  top_slug: string;
+  top_name: string;
+  top_implied_usd: number;
 }
 
 /** Everything the dashboard needs: the board, the live set, and the model it runs. */
@@ -180,6 +195,7 @@ export interface RadarData {
   early_size: number;
   live_size: number;
   total_implied_usd: number;
+  categories: CategorySummary[];
   rows: RadarRow[];
   live: LiveRow[];
 }
@@ -497,6 +513,65 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
     }));
 }
 
+/** One category's share of the board, strongest category first by total implied value. */
+export function categorySummary(board: BoardRow[]): CategorySummary[] {
+  const byCategory = new Map<string, { rows: number; total: number; top: BoardRow }>();
+  for (const r of board) {
+    const key = r.category ?? 'Other';
+    const entry = byCategory.get(key);
+    if (entry === undefined) {
+      byCategory.set(key, { rows: 1, total: r.implied_value_usd, top: r });
+    } else {
+      entry.rows += 1;
+      entry.total += r.implied_value_usd;
+      if (r.implied_value_usd > entry.top.implied_value_usd) entry.top = r;
+    }
+  }
+  return [...byCategory.entries()]
+    .map(([category, e]) => ({
+      category,
+      rows: e.rows,
+      total_implied_usd: e.total,
+      top_slug: e.top.slug,
+      top_name: e.top.name,
+      top_implied_usd: e.top.implied_value_usd,
+    }))
+    .sort((a, b) => b.total_implied_usd - a.total_implied_usd || (a.category < b.category ? -1 : 1));
+}
+
+/** One row's rank in plain words: the single factor that moved its implied value most. */
+export function rankReason(row: BoardRow): string {
+  const m = row.model;
+  const drivers = [
+    { name: 'growth', mult: m.growth_multiplier, up: m.growth_pct >= 0 },
+    { name: 'peer', mult: m.peer_multiplier, up: m.peer_multiplier >= 1 },
+    { name: 'maturity', mult: m.maturity_multiplier, up: true },
+    { name: 'breadth', mult: m.breadth_multiplier, up: true },
+  ];
+  let best = drivers[0]!;
+  for (const d of drivers) {
+    if (Math.abs(d.mult - 1) > Math.abs(best.mult - 1)) best = d;
+  }
+  const gap = Math.abs(best.mult - 1);
+  if (gap < 0.02) {
+    return `Its rank comes from size alone: ${row.name} holds ${row.tvl_usd >= 1e9 ? 'over a billion' : 'tens of millions'} of TVL and no single factor moves its implied value far.`;
+  }
+  if (best.name === 'growth') {
+    return best.up
+      ? `Its rank is driven by momentum: ${row.name} grew ${m.growth_pct}% in seven days, so its growth multiplier is ${best.mult}x.`
+      : `Its rank is held back by momentum: ${row.name} fell ${Math.abs(m.growth_pct)}% in seven days, so its growth multiplier is ${best.mult}x.`;
+  }
+  if (best.name === 'peer') {
+    return best.up
+      ? `Its rank is driven by beating its own category: ${row.name} grew faster than the ${m.peer_median_pct === null ? 'category' : `${m.peer_median_pct}%`} median of its peers, so its peer multiplier is ${best.mult}x.`
+      : `Its rank is held back by trailing its own category: ${row.name} grew slower than the ${m.peer_median_pct === null ? 'category' : `${m.peer_median_pct}%`} median of its peers, so its peer multiplier is ${best.mult}x.`;
+  }
+  if (best.name === 'maturity') {
+    return `Its rank is held back most by age: ${row.name} has run only ${row.age_days === null ? 'a short time' : `${row.age_days} days`} with no token on record, so its maturity multiplier is ${best.mult}x — the youngest rows are marked down the most.`;
+  }
+  return `Its rank is driven by reach: ${row.name} is live on ${row.chains.length} chains, so its breadth multiplier is ${best.mult}x.`;
+}
+
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
 export function radarRow(row: BoardRow): RadarRow {
   return {
@@ -518,6 +593,7 @@ export function radarRow(row: BoardRow): RadarRow {
     maturity_multiplier: row.model.maturity_multiplier,
     breadth_multiplier: row.model.breadth_multiplier,
     watchlist: row.watchlist,
+    why: rankReason(row),
   };
 }
 
@@ -537,6 +613,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     early_size: early,
     live_size: live.length,
     total_implied_usd: board.reduce((sum, r) => sum + r.implied_value_usd, 0),
+    categories: categorySummary(board),
     rows: board.map(radarRow),
     live,
   };

@@ -6,6 +6,8 @@
 
 Token Radar (radar-2): a dashboard that ranks pre-token protocols by implied value, computed from the snapshot's TVL, seven-day growth, peer momentum, age with no token on record, and chain breadth — with a seven-step farm plan for every protocol. The board covers the whole 40-protocol watchlist plus every other pre-token protocol the snapshot can rank (198 rows), and sets the live-token protocols aside with their market caps.
 
+Every row also carries a one-sentence reason for its rank: the single factor that moved its implied value most, shown in the protocol's detail view. A strip above the table shows each category's share of the board — its rows, its total implied value and its top protocol — and selecting a category filters the board to it.
+
 ## Run it
 
 ```sh

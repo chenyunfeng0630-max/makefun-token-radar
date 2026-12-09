@@ -81,6 +81,18 @@ a { color: var(--accent); }
 .spot-card .val { font-family: var(--font-num); font-size: 22px; font-weight: 600; }
 .spot-card .sub { color: var(--muted); font-size: 12px; }
 
+.cats { display: flex; flex-wrap: wrap; gap: var(--step-2); margin-bottom: var(--step-4); }
+.cat {
+  display: grid; grid-template-columns: auto auto; gap: 2px var(--step-3); align-items: baseline;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control);
+  padding: var(--step-2) var(--step-3); text-align: left; color: var(--ink);
+}
+.cat:hover { border-color: var(--accent); }
+.cat-name { font-weight: 600; font-size: 13px; }
+.cat-rows { color: var(--muted); font-size: 12px; }
+.cat-val { font-family: var(--font-num); font-size: 13px; color: var(--accent); }
+.cat-top { color: var(--faint); font-size: 12px; }
+
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--step-3); padding: var(--step-4) 0; border-top: 1px solid var(--border); }
 .field { display: grid; gap: var(--step-1); }
 .field label { color: var(--muted); font-size: 12px; }
@@ -158,6 +170,7 @@ tbody tr[data-selected="true"] { background: var(--accent-soft); }
 .equation span { color: var(--muted); }
 .equation .total { border-top: 1px solid var(--border); padding-top: var(--step-2); }
 .equation .total b { color: var(--accent); }
+.why { color: var(--ink); font-size: 13px; border-left: 3px solid var(--accent); padding-left: var(--step-3); margin-top: var(--step-3); }
 .steps { margin: 0; padding-left: var(--step-5); display: grid; gap: var(--step-3); }
 .steps li { padding-left: var(--step-1); }
 .steps b { display: block; font-weight: 500; }

@@ -233,6 +233,22 @@
     );
   }
 
+  // Where the value sits: each category's rows, its total implied value and its top protocol,
+  // strongest category first, so a reader sees the shape of the board before the table.
+  function categoryStrip() {
+    if (!DATA.categories || DATA.categories.length === 0) return null;
+    return el('section', { class: 'cats', 'aria-label': 'Implied value by category' },
+      DATA.categories.slice(0, 8).map(function (c) {
+        return el('button', { type: 'button', class: 'cat', onclick: function () { state.category = c.category; state.tab = 'pre-token'; writeHash(); render(); } },
+          el('span', { class: 'cat-name', text: c.category }),
+          el('span', { class: 'cat-rows', text: c.rows + (c.rows === 1 ? ' row' : ' rows') }),
+          el('span', { class: 'cat-val', text: fmtUsd(c.total_implied_usd) }),
+          el('span', { class: 'cat-top', text: 'Top: ' + c.top_name })
+        );
+      })
+    );
+  }
+
   function controls() {
     var categories = Array.from(new Set(DATA.rows.map(function (r) { return r.category || 'Other'; }))).sort();
     var chains = Array.from(new Set(DATA.rows.reduce(function (acc, r) { return acc.concat(r.chains || []); }, []))).sort();
@@ -429,7 +445,8 @@
         el('div', null, el('span', { text: 'Chains (' + (row.chains || []).length + ')' }), el('b', { class: 'num', text: fmtMult(row.breadth_multiplier) })),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
-      el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(check.implied) + (check.implied === row.implied_value_usd ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' })
+      el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(check.implied) + (check.implied === row.implied_value_usd ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' }),
+      el('p', { class: 'why', text: 'Why this rank: ' + (row.why || 'Size alone: no single factor moves this row far.') })
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan' }),
@@ -456,6 +473,8 @@
     shell.appendChild(header());
     shell.appendChild(lede());
     shell.appendChild(spotlight());
+    var strip = categoryStrip();
+    if (strip) shell.appendChild(strip);
     shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());
